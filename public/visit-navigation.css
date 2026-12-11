@@ -1,0 +1,30 @@
+.sw-topbar .sw-topcta {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+@media (max-width: 860px) {
+  .sw-topbar .sw-nav {
+    display: flex;
+    position: static;
+    transform: none;
+    margin-left: auto;
+    background: #171512;
+  }
+  .sw-topbar .sw-nav__item { display: none; }
+  .sw-topbar .sw-nav__item:nth-last-child(-n+2) {
+    display: block;
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .sw-topbar { gap: 4px; }
+}
+
+@media (max-width: 375px) {
+  .sw-topbar { padding-inline: 8px; }
+  .sw-topbar .sw-brand { min-width: 44px; }
+  .sw-topbar .sw-nav__item { padding-inline: 6px; }
+  .sw-topbar .sw-topcta { padding-inline: 7px; }
+}
