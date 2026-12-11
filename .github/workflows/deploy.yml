@@ -2,32 +2,50 @@ name: CI/CD Deploy ieadpg.org
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  deploy:
-    name: Deploy to Cloudflare Workers
+  verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: 22
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx --no-install wrangler deploy --dry-run
+      - name: Check homepage and partial video delivery
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run dev -- --ip 127.0.0.1 --port 8787 > /tmp/worker.log 2>&1 &
+          worker=$!
+          trap 'kill "$worker" || true; cat /tmp/worker.log' EXIT
+          base=http://127.0.0.1:8787
+          curl -fsS --retry 20 --retry-delay 1 --retry-connrefused "$base/" -o /tmp/home
+          grep -q 'IEADPG' /tmp/home
+          status=$(curl -fsS -r 0-1023 "$base/scroll-world/am5.mp4" -o /tmp/clip -w '%{http_code}')
+          test "$status" = 206
+          test "$(wc -c < /tmp/clip)" -eq 1024
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Deploy to Cloudflare Workers
-        uses: cloudflare/wrangler-action@v3
+  deploy:
+    if: github.repository == 'ieadpg-amalia/ieadpg.org' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
